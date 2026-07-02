@@ -1,55 +1,46 @@
 package com.multitenancySaas.Tenantsaas.tenant;
 
-import org.hibernate.engine.jdbc.connections.spi.MultiTenantConnectionProvider;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
-
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.SQLException;
 
+import org.springframework.stereotype.Component;
+import org.hibernate.engine.jdbc.connections.spi.MultiTenantConnectionProvider;
+
 @Component
 public class MultiTenantConnectionProviderImpl
-        implements org.hibernate.engine.jdbc.connections.spi.MultiTenantConnectionProvider<Object> {
+        implements MultiTenantConnectionProvider<Object> {
 
-    private static DataSource staticDataSource;
+    private final DataSource dataSource;
 
-    @Autowired
-    public void setDataSource(DataSource dataSource) {
-        MultiTenantConnectionProviderImpl.staticDataSource = dataSource;
-    }
-
-    private DataSource getDataSource() {
-        return staticDataSource;
+    public MultiTenantConnectionProviderImpl(DataSource dataSource) {
+        this.dataSource = dataSource;
     }
 
     @Override
     public Connection getAnyConnection() throws SQLException {
         System.out.println("🚨 getAnyConnection()");
-        return getDataSource().getConnection();
+        return dataSource.getConnection();
     }
 
     @Override
     public Connection getConnection(Object tenantIdentifier) throws SQLException {
-        Connection connection = getDataSource().getConnection();
+        Connection connection = dataSource.getConnection();
 
         String schema = (tenantIdentifier != null)
                 ? tenantIdentifier.toString()
                 : "public";
 
-        try (var stmt = connection.createStatement()) {
-            stmt.execute("SET SCHEMA " + schema);
-        }
+        connection.createStatement().execute("SET SCHEMA " + schema);
 
-        System.out.println("🔥 SET SCHEMA " + schema);
-
+        System.out.println("🔥 SWITCHING TO SCHEMA: " + schema);
         return connection;
     }
 
     @Override
     public void releaseConnection(Object tenantIdentifier, Connection connection) throws SQLException {
-        try (var stmt = connection.createStatement()) {
-            stmt.execute("SET SCHEMA public");
+        try {
+            connection.createStatement().execute("SET SCHEMA public");
         } catch (Exception ignored) {}
         connection.close();
     }

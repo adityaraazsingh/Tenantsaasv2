@@ -1,27 +1,31 @@
 package com.multitenancySaas.Tenantsaas.config;
 
-import com.multitenancySaas.Tenantsaas.tenant.MultiTenantConnectionProviderImpl;
-import com.multitenancySaas.Tenantsaas.tenant.TenantResolver;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Configuration;
+import org.hibernate.context.spi.CurrentTenantIdentifierResolver;
+import org.hibernate.engine.jdbc.connections.spi.MultiTenantConnectionProvider;
+import org.springframework.boot.autoconfigure.orm.jpa.HibernatePropertiesCustomizer;
 
-import jakarta.annotation.PostConstruct;
-import javax.sql.DataSource;
+import java.util.Map;
 
 @Configuration
-public class HibernateConfig {
+public class HibernateConfig implements HibernatePropertiesCustomizer {
 
-    @Autowired
-    private DataSource dataSource;
+    private final MultiTenantConnectionProvider provider;
+    private final CurrentTenantIdentifierResolver resolver;
 
-    @Autowired
-    private MultiTenantConnectionProviderImpl connectionProvider;
+    public HibernateConfig(MultiTenantConnectionProvider provider,
+                           CurrentTenantIdentifierResolver resolver) {
+        this.provider = provider;
+        this.resolver = resolver;
+    }
 
-    @Autowired
-    private TenantResolver tenantResolver;
+    @Override
+    public void customize(Map<String, Object> props) {
+        props.put("hibernate.multi_tenant_connection_provider", provider);
+        props.put("hibernate.tenant_identifier_resolver", resolver);
+        props.put("hibernate.multiTenancy", "SCHEMA");
 
-    @PostConstruct
-    public void setup() {
-        connectionProvider.setDataSource(dataSource);
+        System.out.println("🔥 MultiTenant wired via Spring");
     }
 }
+
